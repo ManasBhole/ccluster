@@ -38,7 +38,7 @@ func TestHealth(t *testing.T) {
 		Info:        map[string]string{catalogs.InfoStatusReason: crashLoopBackOff},
 	}
 	dgdWithStatus := func(generation int64, status map[string]any) map[string]any {
-		//nolint:goconst // the DynamoGraphDeployment's JSON field names read best as written
+		// The DynamoGraphDeployment's JSON field names read best as written.
 		return map[string]any{
 			"apiVersion": "nvidia.com/v1beta1", "kind": "DynamoGraphDeployment",
 			"metadata": map[string]any{"name": "llm", "generation": generation},
@@ -46,7 +46,7 @@ func TestHealth(t *testing.T) {
 		}
 	}
 	dgd := func(generation, observed int64, state, readyReason, readyMessage string) map[string]any {
-		//nolint:goconst // the status's JSON field names read best as written
+		// The status's JSON field names read best as written.
 		status := map[string]any{"observedGeneration": observed, "state": state}
 		if readyReason != "" {
 			status["conditions"] = []any{map[string]any{
