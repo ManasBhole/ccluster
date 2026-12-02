@@ -144,7 +144,7 @@ func TestApplyInfraPlaneWritesPlaneAndArgoCDSecret(t *testing.T) {
 	if got := string(secret.Data["server"]); got != server {
 		t.Errorf("server = %q, want %q", got, server)
 	}
-	//nolint:goconst // the cluster config as Argo CD reads it
+	// The cluster config as Argo CD reads it.
 	wantConfig := map[string]any{
 		"bearerToken": token,
 		"tlsClientConfig": map[string]any{

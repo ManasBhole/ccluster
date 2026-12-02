@@ -50,6 +50,26 @@ linters:
       - linters:
           - goconst
         path: _test\.go
+      # Strings the tests keep as written on purpose. They are listed here, not with a
+      # //nolint, which covers only a string's first use, so that they stay exempt once
+      # the blanket _test.go exclusion above goes. Commands, flags, kinds, -o values,
+      # printed rows and errors, as a user types and reads them:
+      - linters:
+          - goconst
+        path: internal/cli/.+_test\.go
+        text: '^string `(init|register|unregister|list|get|--infra-plane|json|yaml|CCLInfraPlane|CCLInfraPlaneList|CCLComponentSet|CCLComponentSetList|True|namespace must not be empty)` has'
+      # The Application status as Argo CD writes it, the JSON documents compared as
+      # written, and the word a health message must not contain:
+      - linters:
+          - goconst
+        path: internal/controller/cp/.+_test\.go
+        text: '^string `(status|sync|revision|\{"replicaCount":3\}|health)` has'
+      # JSON field names, as the DynamoGraphDeployment status and Argo CD's cluster
+      # config write them:
+      - linters:
+          - goconst
+        path: (catalogs/deployments/dynamo_deployment|pkg/cclclient)/.+_test\.go
+        text: '^string `(observedGeneration|status|insecure|tlsClientConfig)` has'
     paths:
       - third_party$
       - builtin$
