@@ -37,7 +37,7 @@ func TestListInfraPlanesPrintsThePrintColumns(t *testing.T) {
 			t.Fatalf("list %s: %v", spelling, err)
 		}
 		rows := tableRows(out)
-		//nolint:goconst // the rows as the command prints them
+		// The rows as the command prints them.
 		want := [][]string{
 			{"NAME", "DOMAIN", "AVAILABLE", "CLUSTERCONFIG", "VERIFIED", "DNS", "AGE"},
 			{planeName, planeName + "." + namespace + ".example.com", "True", "False", "True", "True"},
@@ -170,6 +170,8 @@ func TestListPrintsTheList(t *testing.T) {
 	applyInfraPlane(t, client, planeName)
 	applyComponentSet(t, client)
 
+	// Kinds and -o values are written as the CLI prints and takes them, not through its
+	// constants, so a typo in those fails here.
 	tests := []struct{ kind, listKind, itemKind, output string }{
 		{"ip", "CCLInfraPlaneList", "CCLInfraPlane", "json"},
 		{"ip", "CCLInfraPlaneList", "CCLInfraPlane", "yaml"},
@@ -387,6 +389,7 @@ func TestGetPrintsTheObject(t *testing.T) {
 	applyInfraPlane(t, client, planeName)
 	applyComponentSet(t, client)
 
+	// Kinds and -o values as the CLI prints and takes them, as in TestListPrintsTheList.
 	tests := []struct{ kind, name, wantKind, output string }{
 		{"ip", planeName, "CCLInfraPlane", "json"},
 		{"ip", planeName, "CCLInfraPlane", "yaml"},
@@ -410,7 +413,7 @@ func TestListAndGetReject(t *testing.T) {
 	setUpInitialized(t)
 	namespace := newNamespaceName()
 
-	//nolint:goconst // the arguments and errors as a user sees them
+	// The arguments and errors as a user sees them.
 	tests := []struct {
 		name string
 		args []string

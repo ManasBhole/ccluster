@@ -126,7 +126,7 @@ func TestPrintsUsage(t *testing.T) {
 			!strings.Contains(out, "Usage:\n  ccluster") {
 			t.Errorf("ccluster %v printed %q, want the usage", args, out)
 		}
-		//nolint:goconst // the commands as the usage lists them
+		// The commands as the usage lists them.
 		for _, command := range []string{"init", "register", "unregister", "list", "get", "server"} {
 			if !strings.Contains(out, command) {
 				t.Errorf("ccluster %v does not list %s", args, command)
@@ -296,7 +296,7 @@ func TestRegisterAgainReusesTheTokenAndHonoursServer(t *testing.T) {
 	namespace := newNamespaceName()
 	fillTokenSecret(t)
 	reportClusterConfig(t, namespace, applied)
-	//nolint:goconst // flags stay as a user types them
+	// Flags stay as a user types them.
 	args := []string{"register", planeName, "-n", namespace, "--infra-plane", "ip"}
 
 	if _, err := run(t, args...); err != nil {
