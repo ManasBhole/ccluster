@@ -20,6 +20,12 @@ const (
 	pullSecret   = "registry-pull"
 )
 
+// The deployment charts the render tests compare, by their directory here.
+const (
+	inferenceChart = "inference_deployment"
+	dynamoChart    = "dynamo_deployment"
+)
+
 func TestValidateSecretReferences(t *testing.T) {
 	ref := SecretKeyRef{SecretName: secretName, Key: secretKey}
 	for _, tt := range []struct {
