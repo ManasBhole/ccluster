@@ -115,11 +115,11 @@ func TestListAllNamespacesAddsTheNamespaceColumn(t *testing.T) {
 			}
 		}
 
-		out, err := run(t, "list", test.kind, "-A", "-o", outputJSON)
+		out, err := run(t, "list", test.kind, "-A", "-o", "json")
 		if err != nil {
 			t.Fatal(err)
 		}
-		items, _ := decode(t, out, outputJSON)["items"].([]any)
+		items, _ := decode(t, out, "json")["items"].([]any)
 		namespaces := map[string]bool{}
 		for _, item := range items {
 			namespace, _, _ := unstructured.NestedString(item.(map[string]any), "metadata", "namespace")
@@ -148,8 +148,8 @@ func TestListOfNothingSaysSo(t *testing.T) {
 		}
 	}
 
-	for kind, want := range map[string]string{"ip": kindInfraPlaneList, "cs": kindComponentSetList} {
-		out, err := run(t, "list", kind, "-n", namespace, "-o", outputYAML)
+	for kind, want := range map[string]string{"ip": "CCLInfraPlaneList", "cs": "CCLComponentSetList"} {
+		out, err := run(t, "list", kind, "-n", namespace, "-o", "yaml")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -171,10 +171,10 @@ func TestListPrintsTheList(t *testing.T) {
 	applyComponentSet(t, client)
 
 	tests := []struct{ kind, listKind, itemKind, output string }{
-		{"ip", kindInfraPlaneList, kindInfraPlane, outputJSON},
-		{"ip", kindInfraPlaneList, kindInfraPlane, outputYAML},
-		{"cs", kindComponentSetList, kindComponentSet, outputJSON},
-		{"cs", kindComponentSetList, kindComponentSet, outputYAML},
+		{"ip", "CCLInfraPlaneList", "CCLInfraPlane", "json"},
+		{"ip", "CCLInfraPlaneList", "CCLInfraPlane", "yaml"},
+		{"cs", "CCLComponentSetList", "CCLComponentSet", "json"},
+		{"cs", "CCLComponentSetList", "CCLComponentSet", "yaml"},
 	}
 	for _, test := range tests {
 		out, err := run(t, "list", test.kind, "-n", namespace, "-o", test.output)
@@ -297,16 +297,16 @@ func TestGetComponentSetPrefersHealthMessageAndListsRemovedComponents(t *testing
 
 	// Start at generation 1 without db, while status still records db, old-pending and
 	// old-deleting as being removed.
-	if _, err := client.ApplyComponentSet(t.Context(), "base", []cclusternvidiacomv1alpha1.ComponentSpec{
+	if _, err := client.ApplyComponentSet(t.Context(), componentSetName, []cclusternvidiacomv1alpha1.ComponentSpec{
 		{
-			Name:           "keda",
-			InfraPlaneRef:  cclusternvidiacomv1alpha1.LocalObjectReference{Name: "edge-1"},
-			ComponentEntry: cclusternvidiacomv1alpha1.ComponentEntry{Chart: "catalogs/cluster_base/keda", Namespace: "keda"},
+			Name:           kedaComponent,
+			InfraPlaneRef:  cclusternvidiacomv1alpha1.LocalObjectReference{Name: planeName},
+			ComponentEntry: cclusternvidiacomv1alpha1.ComponentEntry{Chart: "catalogs/cluster_base/keda", Namespace: kedaComponent},
 		},
 		{
-			Name:           "queue",
-			InfraPlaneRef:  cclusternvidiacomv1alpha1.LocalObjectReference{Name: "edge-1"},
-			ComponentEntry: cclusternvidiacomv1alpha1.ComponentEntry{Chart: "catalogs/resources/queue", Namespace: "queue"},
+			Name:           queueComponent,
+			InfraPlaneRef:  cclusternvidiacomv1alpha1.LocalObjectReference{Name: planeName},
+			ComponentEntry: cclusternvidiacomv1alpha1.ComponentEntry{Chart: "catalogs/resources/queue", Namespace: queueComponent},
 		},
 	}); err != nil {
 		t.Fatal(err)
@@ -315,7 +315,7 @@ func TestGetComponentSetPrefersHealthMessageAndListsRemovedComponents(t *testing
 	const generation = 1
 	status := cclusterac.CCLComponentSetStatus().WithObservedGeneration(generation).
 		WithComponentSyncStatuses(
-			cclusterac.ComponentSyncStatus().WithName("keda").WithComparedToMatchesSpec(true).
+			cclusterac.ComponentSyncStatus().WithName(kedaComponent).WithComparedToMatchesSpec(true).
 				WithSync("Synced").WithMessage("sync finished"),
 			// db is being removed at generation 1 and added back at generation 2 below,
 			// so its stale removal entry must not list it a second time as removed.
@@ -329,7 +329,7 @@ func TestGetComponentSetPrefersHealthMessageAndListsRemovedComponents(t *testing
 				WithRemoval(cclusternvidiacomv1alpha1.ComponentRemovalDeleting),
 		).
 		WithComponentHealthStatuses(
-			cclusterac.ComponentHealthStatus().WithName("keda").
+			cclusterac.ComponentHealthStatus().WithName(kedaComponent).
 				WithHealth(cclusternvidiacomv1alpha1.ComponentHealthDegraded).
 				WithReason("CrashLoopBackOff").
 				WithMessage("Pod keda-0:\nback-off").
@@ -343,15 +343,15 @@ func TestGetComponentSetPrefersHealthMessageAndListsRemovedComponents(t *testing
 				WithLastTransitionTime(metav1.Now()),
 		)
 	if _, err := clientset.CclusterV1alpha1().CCLComponentSets(namespace).ApplyStatus(t.Context(),
-		cclusterac.CCLComponentSet("base", namespace).WithStatus(status),
-		metav1.ApplyOptions{FieldManager: "operator-test", Force: true}); err != nil {
+		cclusterac.CCLComponentSet(componentSetName, namespace).WithStatus(status),
+		metav1.ApplyOptions{FieldManager: statusFieldManager, Force: true}); err != nil {
 		t.Fatal(err)
 	}
 
 	// Re-add db in generation 2 before the operator reconciles the new spec.
 	applyComponentSet(t, client)
 
-	out, err := run(t, "get", "cs", "base", "-n", namespace)
+	out, err := run(t, "get", "cs", componentSetName, "-n", namespace)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -388,10 +388,10 @@ func TestGetPrintsTheObject(t *testing.T) {
 	applyComponentSet(t, client)
 
 	tests := []struct{ kind, name, wantKind, output string }{
-		{"ip", planeName, kindInfraPlane, outputJSON},
-		{"ip", planeName, kindInfraPlane, outputYAML},
-		{"cs", componentSetName, kindComponentSet, outputJSON},
-		{"cs", componentSetName, kindComponentSet, outputYAML},
+		{"ip", planeName, "CCLInfraPlane", "json"},
+		{"ip", planeName, "CCLInfraPlane", "yaml"},
+		{"cs", componentSetName, "CCLComponentSet", "json"},
+		{"cs", componentSetName, "CCLComponentSet", "yaml"},
 	}
 	for _, test := range tests {
 		out, err := run(t, "get", test.kind, test.name, "-n", namespace, "--output", test.output)
@@ -452,9 +452,9 @@ func TestListAndGetReject(t *testing.T) {
 
 	t.Run("a control plane without the ccluster API", func(t *testing.T) {
 		writeConfig(t, setUp(t), "controlPlane:\n  context: bare\n")
-		expectError(t, noCCLusterAPI, "list", "ip", "-n", namespace)
-		expectError(t, noCCLusterAPI, "list", "ip", "-A")
-		expectError(t, noCCLusterAPI, "get", "ip", planeName, "-n", namespace)
+		expectError(t, bareControlPlaneError, "list", "ip", "-n", namespace)
+		expectError(t, bareControlPlaneError, "list", "ip", "-A")
+		expectError(t, bareControlPlaneError, "get", "ip", planeName, "-n", namespace)
 	})
 }
 
@@ -500,7 +500,7 @@ func writeInfraPlaneStatus(t *testing.T, client *cclclient.Client, name string, 
 		))
 	if _, err := clientset.CclusterV1alpha1().CCLInfraPlanes(client.Namespace()).ApplyStatus(t.Context(),
 		cclusterac.CCLInfraPlane(name, client.Namespace()).WithStatus(status),
-		metav1.ApplyOptions{FieldManager: "operator-test", Force: true}); err != nil {
+		metav1.ApplyOptions{FieldManager: statusFieldManager, Force: true}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -510,9 +510,9 @@ func applyComponentSet(t *testing.T, client *cclclient.Client) {
 
 	components := make([]cclusternvidiacomv1alpha1.ComponentSpec, 0, 3)
 	for _, c := range []struct{ name, chart string }{
-		{"keda", "catalogs/cluster_base/keda"},
+		{kedaComponent, "catalogs/cluster_base/keda"},
 		{"db", "catalogs/deployments/db"},
-		{"queue", "catalogs/resources/queue"},
+		{queueComponent, "catalogs/resources/queue"},
 	} {
 		components = append(components, cclusternvidiacomv1alpha1.ComponentSpec{
 			Name:           c.name,
@@ -543,20 +543,20 @@ func writeComponentSetStatus(t *testing.T, client *cclclient.Client) {
 				cclusternvidiacomv1alpha1.CCLComponentSetReasonWaveSyncing, "waiting on db", generation),
 		).
 		WithComponentSyncStatuses(
-			cclusterac.ComponentSyncStatus().WithName("keda").WithComparedToMatchesSpec(true).
+			cclusterac.ComponentSyncStatus().WithName(kedaComponent).WithComparedToMatchesSpec(true).
 				WithSync("Synced"),
 			cclusterac.ComponentSyncStatus().WithName("db").WithComparedToMatchesSpec(false).
 				WithSync("OutOfSync").WithMessage("waiting for\nthe pod"),
 		).
 		WithComponentHealthStatuses(
-			cclusterac.ComponentHealthStatus().WithName("keda").
+			cclusterac.ComponentHealthStatus().WithName(kedaComponent).
 				WithHealth(cclusternvidiacomv1alpha1.ComponentHealthHealthy).WithLastTransitionTime(metav1.Now()),
 			cclusterac.ComponentHealthStatus().WithName("db").
 				WithHealth(cclusternvidiacomv1alpha1.ComponentHealthProgressing).WithLastTransitionTime(metav1.Now()),
 		)
 	if _, err := clientset.CclusterV1alpha1().CCLComponentSets(client.Namespace()).ApplyStatus(t.Context(),
 		cclusterac.CCLComponentSet(componentSetName, client.Namespace()).WithStatus(status),
-		metav1.ApplyOptions{FieldManager: "operator-test", Force: true}); err != nil {
+		metav1.ApplyOptions{FieldManager: statusFieldManager, Force: true}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -601,7 +601,7 @@ func decode(t *testing.T, out, output string) map[string]any {
 
 	var object map[string]any
 	var err error
-	if output == outputJSON {
+	if output == "json" {
 		err = json.Unmarshal([]byte(out), &object)
 	} else {
 		err = yaml.Unmarshal([]byte(out), &object)

@@ -43,12 +43,23 @@ const (
 	componentSetName = "base"
 	// tenantNamespace is a namespace the tests name without creating it.
 	tenantNamespace = "tenant-a"
-	// The kubeconfig's control planes: envtestCluster serves the ccluster API and
-	// bareContext does not.
-	envtestCluster = "envtest"
-	bareContext    = "bare"
+	// The kubeconfig's entries: envtestName is the cluster and AuthInfo that serve the
+	// ccluster API, and bareName the cluster, AuthInfo and context of a server that
+	// serves none.
+	envtestName = "envtest"
+	bareName    = "bare"
 
-	noCCLusterAPI = "control plane bare does not serve the ccluster API; is the ccluster-cp operator installed?"
+	// bareControlPlaneError is what a command run against bareName reports.
+	bareControlPlaneError = "control plane " + bareName +
+		" does not serve the ccluster API; is the ccluster-cp operator installed?"
+
+	// kedaComponent and queueComponent are components of the component set, each
+	// deployed into a namespace of its own name.
+	kedaComponent  = "keda"
+	queueComponent = "queue"
+	// statusFieldManager is the field manager the tests write status as, in place of
+	// the operator.
+	statusFieldManager = "operator-test"
 )
 
 // One API server serving the ccluster CRDs stands in for both clusters: the kubeconfig the
@@ -175,8 +186,8 @@ func TestInitRejects(t *testing.T) {
 	}{
 		{"an unknown context", []string{"init", "--control-plane", "nope"}, "kubeconfig could not be loaded"},
 		{
-			"a cluster without the ccluster API", []string{"init", "--control-plane", bareContext},
-			noCCLusterAPI,
+			"a cluster without the ccluster API", []string{"init", "--control-plane", bareName},
+			bareControlPlaneError,
 		},
 		{"no control plane", []string{"init"}, `required flag(s) "control-plane" not set`},
 	}
@@ -410,7 +421,7 @@ func TestRegisterRejects(t *testing.T) {
 		{
 			name: "a control plane without the ccluster API", config: "controlPlane:\n  context: bare\n",
 			args: []string{"--infra-plane", "ip"},
-			want: noCCLusterAPI,
+			want: bareControlPlaneError,
 		},
 		{
 			name: "a missing init",
@@ -503,8 +514,8 @@ func TestUnregisterRejects(t *testing.T) {
 	}{
 		{"a missing init", "", []string{"-n", tenantNamespace}, "run ccluster init first"},
 		{
-			"a control plane without the ccluster API", bareContext, []string{"-n", tenantNamespace},
-			noCCLusterAPI,
+			"a control plane without the ccluster API", bareName, []string{"-n", tenantNamespace},
+			bareControlPlaneError,
 		},
 		{"no namespace", "cp", nil, `required flag(s) "namespace" not set`},
 		{"an infra plane", "cp", []string{"-n", tenantNamespace, "--infra-plane", "ip"}, "unknown flag: --infra-plane"},
@@ -530,7 +541,7 @@ func setUp(t *testing.T) string {
 
 	dir := t.TempDir()
 	kubeconfig := clientcmdapi.NewConfig()
-	kubeconfig.Clusters[envtestCluster] = &clientcmdapi.Cluster{
+	kubeconfig.Clusters[envtestName] = &clientcmdapi.Cluster{
 		Server:                   apiServer.Host,
 		CertificateAuthorityData: apiServer.CAData,
 	}
@@ -540,18 +551,18 @@ func setUp(t *testing.T) string {
 		CertificateAuthorityData: apiServer.CAData,
 		TLSServerName:            "localhost",
 	}
-	kubeconfig.Clusters[bareContext] = &clientcmdapi.Cluster{Server: bare.URL}
-	kubeconfig.AuthInfos[envtestCluster] = &clientcmdapi.AuthInfo{
+	kubeconfig.Clusters[bareName] = &clientcmdapi.Cluster{Server: bare.URL}
+	kubeconfig.AuthInfos[envtestName] = &clientcmdapi.AuthInfo{
 		ClientCertificateData: apiServer.CertData,
 		ClientKeyData:         apiServer.KeyData,
 		Token:                 apiServer.BearerToken,
 	}
-	kubeconfig.AuthInfos[bareContext] = &clientcmdapi.AuthInfo{}
+	kubeconfig.AuthInfos[bareName] = &clientcmdapi.AuthInfo{}
 	for _, name := range []string{"cp", "ip"} {
-		kubeconfig.Contexts[name] = &clientcmdapi.Context{Cluster: envtestCluster, AuthInfo: envtestCluster}
+		kubeconfig.Contexts[name] = &clientcmdapi.Context{Cluster: envtestName, AuthInfo: envtestName}
 	}
-	kubeconfig.Contexts["ip-sni"] = &clientcmdapi.Context{Cluster: "envtest-sni", AuthInfo: envtestCluster}
-	kubeconfig.Contexts[bareContext] = &clientcmdapi.Context{Cluster: bareContext, AuthInfo: bareContext}
+	kubeconfig.Contexts["ip-sni"] = &clientcmdapi.Context{Cluster: "envtest-sni", AuthInfo: envtestName}
+	kubeconfig.Contexts[bareName] = &clientcmdapi.Context{Cluster: bareName, AuthInfo: bareName}
 	kubeconfigPath := filepath.Join(dir, "kubeconfig")
 	if err := clientcmd.WriteToFile(*kubeconfig, kubeconfigPath); err != nil {
 		t.Fatal(err)
