@@ -98,21 +98,21 @@ func (f *fakeArgoCD) objectsRead() []apiclient.ApplicationRef {
 	return append([]apiclient.ApplicationRef(nil), f.reads...)
 }
 
-var readerApp = apiclient.ApplicationRef{Namespace: team, Name: web, Project: team}
+var readerApp = apiclient.ApplicationRef{Namespace: teamNamespace, Name: webApplication, Project: teamNamespace}
 
 // TestObservedResources: every tree node converts with its owners, health and info.
 func TestObservedResources(t *testing.T) {
 	tree := &apiclient.ResourceTree{Nodes: []apiclient.ResourceNode{
 		{
 			ResourceRef: apiclient.ResourceRef{
-				Group: appsv1.GroupName, Version: "v1", Kind: "Deployment", Namespace: team, Name: web, UID: "d1",
+				Group: appsv1.GroupName, Version: "v1", Kind: "Deployment", Namespace: teamNamespace, Name: webApplication, UID: "d1",
 			},
 			Health: &apiclient.HealthStatus{Status: "Progressing", Message: "1 of 2 updated"},
 		},
 		{
-			ResourceRef: apiclient.ResourceRef{Version: "v1", Kind: podKind, Namespace: team, Name: webPod, UID: "p1"},
+			ResourceRef: apiclient.ResourceRef{Version: "v1", Kind: podResourceKind, Namespace: teamNamespace, Name: webPod, UID: "p1"},
 			ParentRefs: []apiclient.ResourceRef{
-				{Group: appsv1.GroupName, Kind: "ReplicaSet", Namespace: team, Name: "web-1", UID: "r1"},
+				{Group: appsv1.GroupName, Kind: "ReplicaSet", Namespace: teamNamespace, Name: "web-1", UID: "r1"},
 			},
 			Info: []apiclient.InfoItem{{Name: "Status Reason", Value: "CrashLoopBackOff"}, {Name: "Restart Count", Value: "6"}},
 		},
@@ -139,7 +139,7 @@ func TestObservedResources(t *testing.T) {
 // since the tree was cached reads as nothing, not as an error; any other failure is
 // the reader's error.
 func TestApplicationReader(t *testing.T) {
-	pod := catalogs.ResourceRef{Version: "v1", Kind: podKind, Namespace: team, Name: webPod}
+	pod := catalogs.ResourceRef{Version: "v1", Kind: podResourceKind, Namespace: teamNamespace, Name: webPod}
 	live := &unstructured.Unstructured{}
 	live.SetName(webPod)
 

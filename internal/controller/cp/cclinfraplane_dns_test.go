@@ -9,6 +9,7 @@ package cp
 // CCLClusterConfig schema accepts them all, so the controller suite covers one end to end.
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -38,10 +39,10 @@ func TestWildcardEndpointsRejectInvalidAddresses(t *testing.T) {
 		{name: "hostname with a trailing dot", lb: lbStatus("", "lb.example.com."),
 			invalid: `hostname "lb.example.com." is not a DNS name`},
 		{name: "hostname that is an IP address", lb: lbStatus("", otherLBIP),
-			invalid: `hostname "192.0.2.20" is an IP address`},
+			invalid: "hostname " + strconv.Quote(otherLBIP) + " is an IP address"},
 		{name: "invalid hostname beside a valid ip", lb: lbStatus(otherLBIP, "lb.example.com."),
 			invalid: `hostname "lb.example.com." is not a DNS name`},
-		{name: "IPv4-mapped IPv6 ip is published as IPv4", lb: lbStatus("::ffff:192.0.2.20", ""),
+		{name: "IPv4-mapped IPv6 ip is published as IPv4", lb: lbStatus("::ffff:"+otherLBIP, ""),
 			record: &externaldnsv1alpha1.Endpoint{DNSName: "*.api." + domain, RecordType: "A",
 				Targets: []string{otherLBIP}, RecordTTL: wildcardTTLSeconds}},
 		{name: "non-canonical IPv6 ip is published canonical", lb: lbStatus("2001:DB8:0::20", ""),

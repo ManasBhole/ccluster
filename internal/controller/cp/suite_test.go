@@ -35,14 +35,14 @@ const (
 	defaultNamespace = "default"
 	// otherNamespace is a second namespace, such as one a foreign back-reference points at.
 	otherNamespace = "other-namespace"
-	// team is a tenant namespace, and the Argo CD project named after it.
-	team = "team-a"
+	// teamNamespace is a tenant namespace, and the Argo CD project named after it.
+	teamNamespace = "team-a"
 
 	planeA = "plane-a"
 	planeB = "plane-b"
 
-	// foreign marks a value another owner put in place.
-	foreign = "someone-elses"
+	// foreignValue marks a value another owner put in place.
+	foreignValue = "someone-elses"
 
 	// lbIP and otherLBIP are LoadBalancer addresses, and ingressLoadBalancer and
 	// apiLoadBalancer the names of labelled LoadBalancers.
@@ -51,12 +51,14 @@ const (
 	ingressLoadBalancer = "ingress"
 	apiLoadBalancer     = "api"
 
-	// web is the Application, and the Deployment it runs, that the health tests read;
-	// webPod is that Deployment's Pod, which the reader addresses as webPodKey.
-	web       = "web"
-	webPod    = "web-0"
-	podKind   = "Pod"
-	webPodKey = podKind + "/" + webPod
+	// webApplication is the Application, and the Deployment it runs, that the health
+	// tests read; webPod is that Deployment's Pod, which the reader addresses as
+	// webPodKey. webComponent is the component whose health the tests judge.
+	webApplication  = "web"
+	webComponent    = "web"
+	webPod          = "web-0"
+	podResourceKind = "Pod"
+	webPodKey       = podResourceKind + "/" + webPod
 
 	// reasonRunning is the reason a health function gives a component that runs.
 	reasonRunning = "Running"

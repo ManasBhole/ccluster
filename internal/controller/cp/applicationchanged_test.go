@@ -54,10 +54,10 @@ var _ = Describe("applicationChanged", func() {
 func TestApplicationChanged(t *testing.T) {
 	old := &argocdv1alpha1.Application{
 		ObjectMeta: metav1.ObjectMeta{
-			Name: web, Namespace: team, ResourceVersion: "1", Generation: 1,
+			Name: webApplication, Namespace: teamNamespace, ResourceVersion: "1", Generation: 1,
 			Labels: map[string]string{labelComponentSetName: "set"},
 		},
-		Spec: argocdv1alpha1.ApplicationSpec{Project: team},
+		Spec: argocdv1alpha1.ApplicationSpec{Project: teamNamespace},
 		Status: &argocdv1alpha1.ApplicationStatus{
 			Health: argocdv1alpha1.ApplicationHealthStatus{Status: argocdv1alpha1.HealthStatusProgressing},
 			Sync:   argocdv1alpha1.ApplicationSyncStatus{Status: argocdv1alpha1.SyncStatusSynced},

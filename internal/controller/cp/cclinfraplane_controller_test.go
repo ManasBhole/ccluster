@@ -411,7 +411,7 @@ var _ = Describe("CCLInfraPlane Controller", func() {
 					Namespace:   argoCDNamespace,
 					Annotations: map[string]string{annotationInfraPlaneNamespace: otherNamespace},
 				},
-				Spec: argocdv1alpha1.AppProjectSpec{SourceRepos: []string{foreign}},
+				Spec: argocdv1alpha1.AppProjectSpec{SourceRepos: []string{foreignValue}},
 			})).To(Succeed())
 
 			infraPlane := settle()
@@ -422,7 +422,7 @@ var _ = Describe("CCLInfraPlane Controller", func() {
 			Expect(condition.Reason).To(Equal(cclusternvidiacomv1alpha1.CCLInfraPlaneReasonProjectConflict))
 
 			By("leaving the foreign AppProject untouched and mirroring nothing")
-			Expect(getProject(projectNamespacedName).Spec.SourceRepos).To(Equal([]string{foreign}))
+			Expect(getProject(projectNamespacedName).Spec.SourceRepos).To(Equal([]string{foreignValue}))
 			Expect(apierrors.IsNotFound(
 				k8sClient.Get(ctx, mirrorNamespacedName, &corev1.Secret{}))).To(BeTrue())
 		})
@@ -498,7 +498,7 @@ var _ = Describe("CCLInfraPlane Controller", func() {
 						annotationInfraPlaneNamespace: otherNamespace,
 					},
 				},
-				StringData: map[string]string{argocdv1alpha1.ClusterSecretConfigKey: foreign},
+				StringData: map[string]string{argocdv1alpha1.ClusterSecretConfigKey: foreignValue},
 			})).To(Succeed())
 
 			infraPlane := settle()
@@ -508,7 +508,7 @@ var _ = Describe("CCLInfraPlane Controller", func() {
 			Expect(condition.Status).To(Equal(metav1.ConditionFalse))
 			Expect(condition.Reason).To(Equal(cclusternvidiacomv1alpha1.CCLInfraPlaneReasonClusterSecretConflict))
 
-			Expect(getMirror().Data).To(HaveKeyWithValue(argocdv1alpha1.ClusterSecretConfigKey, []byte(foreign)))
+			Expect(getMirror().Data).To(HaveKeyWithValue(argocdv1alpha1.ClusterSecretConfigKey, []byte(foreignValue)))
 		})
 
 		It("should delete the mirrored Secret and the AppProject when the CCLInfraPlane is deleted", func() {

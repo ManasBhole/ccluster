@@ -1841,7 +1841,7 @@ var _ = Describe("CCLComponentSet Controller", func() {
 
 			By("ignoring an Application the operator did not create")
 			Expect(componentSetForApplication(ctx, &argocdv1alpha1.Application{
-				ObjectMeta: metav1.ObjectMeta{Name: foreign, Namespace: namespace},
+				ObjectMeta: metav1.ObjectMeta{Name: foreignValue, Namespace: namespace},
 			})).To(BeEmpty())
 		})
 
