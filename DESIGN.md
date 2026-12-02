@@ -231,8 +231,8 @@ status can be read back into the `CCLInfraPlane` straight from the cluster rathe
 through argocd-server and polling. The cost is in the credentials it can use, below.
 
 It connects with the **same credentials Secret Argo CD uses**, read the way Argo CD reads it
-(`internal/remote`): `server`, and `config`'s `bearerToken`, basic auth or
-`tlsClientConfig`. A Secret with no `server`, or `https://kubernetes.default.svc` with no
+(`internal/remote`): `server`, and `config`'s `bearerToken`, basic auth, `tlsClientConfig` or
+`proxyUrl`. A Secret with no `server`, or `https://kubernetes.default.svc` with no
 credentials, registers the operator's own cluster, so the operator uses its own
 ServiceAccount — which is why the cp role grants `cclclusterconfigs`. Exec plugins and AWS
 IAM (`execProviderConfig`, `awsAuthConfig`) need binaries or a cloud identity only Argo CD's
@@ -380,7 +380,7 @@ message names the CCLInfraPlane it was created for, if any),
 `AccessDenied` (the cluster answered Unauthorized or Forbidden: the credentials are
 rejected or lack the rights), `ClusterUnreachable` (any other failure to read or write it,
 with the error as the message), `UnsupportedCredentials` or `InvalidCredentials` (`config`
-is not JSON); on any of these the copy in `status.clusterConfig` is the last one taken. It
+is not JSON or carries an invalid `proxyUrl`); on any of these the copy in `status.clusterConfig` is the last one taken. It
 is computed only once `Available` is true, and both are written in one status patch; while
 `Available` is `False` it is `Unknown/NotAvailable`, since nothing keeps the
 `CCLClusterConfig` in line then. `CRDMissing`, `Conflict`, `AccessDenied` and
@@ -1233,8 +1233,11 @@ runs one worker (§3).
   are still registered with `alwaysVerified` in `verifierregistry.Get()`. The checks that
   exist look for what a component provides: a CRD, a Service with a ready endpoint, an
   admission webhook with an injected CA bundle and a ready Service, an `Available`
-  APIService, or a controller Lease renewed lately. All but the CRD also show that the
-  component's pods run. None checks that a CRD is Established.
+  APIService, a controller Lease renewed lately, a ClusterIssuer that reports Ready, or a
+  KAI Config and SchedulingShards that report Available. All but the CRD, the issuer and
+  KAI also show that the component's pods run; issuer readiness and KAI availability are
+  stored status written by another operator, so they keep reporting what it last saw if
+  it stops. None checks that a CRD is Established.
 - **Per-component verification results.** The `CCLClusterConfig` status reaches the
   `CCLInfraPlane` (§3), but per-component results are not broken out of the `Verified`
   condition's message yet.
