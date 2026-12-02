@@ -20,6 +20,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	apiregistrationv1 "k8s.io/kube-aggregator/pkg/apis/apiregistration/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
@@ -388,6 +389,27 @@ func TestVerifyValidatingWebhookServedReturnsReadErrors(t *testing.T) {
 	}
 }
 
+// TestVerifyAPIServiceAvailableReturnsReadErrors: an APIService the operator cannot read
+// is not reported as missing. Its other outcomes are pinned by the metrics_server and
+// keda tests.
+func TestVerifyAPIServiceAvailableReturnsReadErrors(t *testing.T) {
+	scheme := runtime.NewScheme()
+	if err := apiregistrationv1.AddToScheme(scheme); err != nil {
+		t.Fatal(err)
+	}
+	forbidden := apierrors.NewForbidden(schema.GroupResource{
+		Group: "apiregistration.k8s.io", Resource: "apiservices"}, "v1beta1.example.com", errors.New("no RBAC"))
+	r := fake.NewClientBuilder().WithScheme(scheme).WithInterceptorFuncs(interceptor.Funcs{
+		Get: func(context.Context, client.WithWatch, client.ObjectKey, client.Object, ...client.GetOption) error {
+			return forbidden
+		},
+	}).Build()
+
+	if err := VerifyAPIServiceAvailable(context.Background(), r, "v1beta1.example.com"); !apierrors.IsForbidden(err) {
+		t.Fatalf("want the Forbidden error wrapped, got %v", err)
+	}
+}
+
 // lease returns a Lease named name in namespace, held by holder ("" for none), with a
 // 15-second duration, renewed age ago; a negative age leaves renewTime unset.
 func lease(namespace, name, holder string, age time.Duration) *coordinationv1.Lease {
@@ -504,5 +526,63 @@ func TestVerifyLeaseRenewedReturnsReadErrors(t *testing.T) {
 
 	if err := VerifyLeaseRenewed(context.Background(), r, "lock"); !apierrors.IsForbidden(err) {
 		t.Fatalf("want the Forbidden error wrapped, got %v", err)
+	}
+}
+
+// TestVerifyConditionCurrent: the condition counts only when it is True and was set for
+// the object's current generation.
+func TestVerifyConditionCurrent(t *testing.T) {
+	cond := func(status metav1.ConditionStatus, observed int64) metav1.Condition {
+		return metav1.Condition{
+			Type: "Available", Status: status, ObservedGeneration: observed,
+			Reason: "Available", Message: "System not available",
+		}
+	}
+	tests := []struct {
+		name       string
+		conditions []metav1.Condition
+		want       string // "" means "expect nil"
+	}{
+		{name: "true for the current generation", conditions: []metav1.Condition{cond(metav1.ConditionTrue, 3)}},
+		{
+			// observedGeneration is optional in metav1.Condition.
+			name:       "true without an observed generation",
+			conditions: []metav1.Condition{cond(metav1.ConditionTrue, 0)},
+		},
+		{
+			name:       "false",
+			conditions: []metav1.Condition{cond(metav1.ConditionFalse, 3)},
+			want:       "KAI Config kai-config is not Available: Available: System not available",
+		},
+		{
+			name:       "unknown",
+			conditions: []metav1.Condition{cond(metav1.ConditionUnknown, 3)},
+			want:       "KAI Config kai-config is not Available: Available: System not available",
+		},
+		{
+			// Written before the spec changed; the operator has not caught up.
+			name:       "true for an older generation",
+			conditions: []metav1.Condition{cond(metav1.ConditionTrue, 2)},
+			want:       "KAI Config kai-config reports Available for generation 2, not the current 3",
+		},
+		{
+			name: "only other conditions",
+			conditions: []metav1.Condition{{
+				Type: "Deployed", Status: metav1.ConditionTrue, ObservedGeneration: 3, Reason: "Deployed",
+			}},
+			want: "KAI Config kai-config does not report Available",
+		},
+		{name: "no conditions", want: "KAI Config kai-config does not report Available"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := VerifyConditionCurrent("KAI Config kai-config", 3, tt.conditions, "Available")
+			switch {
+			case tt.want == "" && err != nil:
+				t.Fatalf("want nil, got %v", err)
+			case tt.want != "" && (err == nil || err.Error() != tt.want):
+				t.Fatalf("want %q, got %v", tt.want, err)
+			}
+		})
 	}
 }
