@@ -25,6 +25,8 @@ const (
 	planeName   = "gpu-a"
 	planeDomain = "gpu-a.example.com"
 	planeServer = "https://gpu-a.example.com:6443"
+	// remoteToken is the bearer token the plane's credentials carry.
+	remoteToken = "remote-token"
 )
 
 func secretWith(data map[string]string) *corev1.Secret {
@@ -56,7 +58,7 @@ func TestRESTConfig(t *testing.T) {
 			},
 			want: &rest.Config{
 				Host:        planeServer,
-				BearerToken: "remote-token",
+				BearerToken: remoteToken,
 				TLSClientConfig: rest.TLSClientConfig{
 					CAData:     []byte("ca"),
 					ServerName: "api.gpu-a",
@@ -83,12 +85,12 @@ func TestRESTConfig(t *testing.T) {
 		{
 			name: "remote cluster with http proxyUrl",
 			data: map[string]string{
-				"server": "https://gpu-a.example.com:6443",
-				"config": `{"bearerToken":"remote-token","proxyUrl":"http://proxy.example.com:8080"}`,
+				argocdv1alpha1.ClusterSecretServerKey: planeServer,
+				argocdv1alpha1.ClusterSecretConfigKey: `{"bearerToken":"remote-token","proxyUrl":"http://proxy.example.com:8080"}`,
 			},
 			want: &rest.Config{
-				Host:        "https://gpu-a.example.com:6443",
-				BearerToken: "remote-token",
+				Host:        planeServer,
+				BearerToken: remoteToken,
 				Proxy:       http.ProxyURL(&url.URL{Scheme: "http", Host: "proxy.example.com:8080"}),
 				Timeout:     RequestTimeout,
 			},
@@ -96,12 +98,12 @@ func TestRESTConfig(t *testing.T) {
 		{
 			name: "remote cluster with https proxyUrl",
 			data: map[string]string{
-				"server": "https://gpu-a.example.com:6443",
-				"config": `{"bearerToken":"remote-token","proxyUrl":"https://proxy.example.com:8443"}`,
+				argocdv1alpha1.ClusterSecretServerKey: planeServer,
+				argocdv1alpha1.ClusterSecretConfigKey: `{"bearerToken":"remote-token","proxyUrl":"https://proxy.example.com:8443"}`,
 			},
 			want: &rest.Config{
-				Host:        "https://gpu-a.example.com:6443",
-				BearerToken: "remote-token",
+				Host:        planeServer,
+				BearerToken: remoteToken,
 				Proxy:       http.ProxyURL(&url.URL{Scheme: "https", Host: "proxy.example.com:8443"}),
 				Timeout:     RequestTimeout,
 			},
@@ -109,12 +111,12 @@ func TestRESTConfig(t *testing.T) {
 		{
 			name: "remote cluster with socks5 proxyUrl",
 			data: map[string]string{
-				"server": "https://gpu-a.example.com:6443",
-				"config": `{"bearerToken":"remote-token","proxyUrl":"socks5://proxy.example.com:1080"}`,
+				argocdv1alpha1.ClusterSecretServerKey: planeServer,
+				argocdv1alpha1.ClusterSecretConfigKey: `{"bearerToken":"remote-token","proxyUrl":"socks5://proxy.example.com:1080"}`,
 			},
 			want: &rest.Config{
-				Host:        "https://gpu-a.example.com:6443",
-				BearerToken: "remote-token",
+				Host:        planeServer,
+				BearerToken: remoteToken,
 				Proxy:       http.ProxyURL(&url.URL{Scheme: "socks5", Host: "proxy.example.com:1080"}),
 				Timeout:     RequestTimeout,
 			},
@@ -137,7 +139,7 @@ func TestRESTConfig(t *testing.T) {
 		{
 			name: "exec plugin is unsupported",
 			data: map[string]string{
-				argocdv1alpha1.ClusterSecretServerKey: "https://gpu-a.example.com",
+				argocdv1alpha1.ClusterSecretServerKey: planeServer,
 				argocdv1alpha1.ClusterSecretConfigKey: `{"execProviderConfig":{"command":"gke-gcloud-auth-plugin"}}`,
 			},
 			wantErr: ErrUnsupportedCredentials,
@@ -145,7 +147,7 @@ func TestRESTConfig(t *testing.T) {
 		{
 			name: "AWS IAM is unsupported",
 			data: map[string]string{
-				argocdv1alpha1.ClusterSecretServerKey: "https://gpu-a.example.com",
+				argocdv1alpha1.ClusterSecretServerKey: planeServer,
 				argocdv1alpha1.ClusterSecretConfigKey: `{"awsAuthConfig":{"clusterName":"gpu-a"}}`,
 			},
 			wantErr: ErrUnsupportedCredentials,
@@ -242,8 +244,8 @@ func TestRESTConfigRejectsInvalidProxyURL(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			_, err := RESTConfig(secretWith(map[string]string{
-				"server": "https://gpu-a.example.com",
-				"config": `{"proxyUrl":"` + tt.proxyURL + `"}`,
+				argocdv1alpha1.ClusterSecretServerKey: planeServer,
+				argocdv1alpha1.ClusterSecretConfigKey: `{"proxyUrl":"` + tt.proxyURL + `"}`,
 			}), &rest.Config{})
 			if !errors.Is(err, ErrInvalidCredentials) {
 				t.Fatalf("RESTConfig() error = %v, want %v", err, ErrInvalidCredentials)
