@@ -676,8 +676,8 @@ var _ = Describe("Manager", Ordered, func() {
 				}, watchTimeout).Should(Succeed())
 
 				// The suite deploys the cp chart as the quickstart does, with DNS off, so
-				// the operator writes no DNSEndpoint even with an ingress address to publish.
-				By("reporting DNS publishing off once there is an ingress address")
+				// the operator writes no DNSEndpoint.
+				By("reporting DNS publishing off")
 				Eventually(func(g Gomega) {
 					g.Expect(infraPlaneCondition(planeName, conditionDNSReady, "status")).To(Equal("False"))
 					g.Expect(infraPlaneCondition(planeName, conditionDNSReady, "reason")).To(Equal("DNSDisabled"))

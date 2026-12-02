@@ -252,7 +252,7 @@ func (r *CCLInfraPlaneReconciler) disableDNS(
 		Type:               cclusternvidiacomv1alpha1.CCLInfraPlaneConditionDNSReady,
 		Status:             metav1.ConditionFalse,
 		Reason:             cclusternvidiacomv1alpha1.CCLInfraPlaneReasonDNSDisabled,
-		Message:            "DNS publishing is off: the operator writes no DNSEndpoint without --dns-enabled",
+		Message:            "DNS publishing is off: the operator writes no DNSEndpoint without --dns-enabled (CCLUSTER_DNS_ENABLED=true)",
 		ObservedGeneration: infraPlane.Generation,
 	}
 	if err := r.deleteDNSEndpoint(ctx, infraPlane); err != nil {
@@ -264,18 +264,10 @@ func (r *CCLInfraPlaneReconciler) disableDNS(
 	return dnsReady, nil
 }
 
-// dnsEndpointReader is what DNSEndpoints are read through: the cache, which the
-// DNSEndpoint watch fills, while DNSEnabled is on, and otherwise APIReader, so that
-// deleting one left from then does not start an informer on a kind nothing watches.
-func (r *CCLInfraPlaneReconciler) dnsEndpointReader() client.Reader {
-	if r.DNSEnabled || r.APIReader == nil {
-		return r.Client
-	}
-	return r.APIReader
-}
-
 // deleteDNSEndpoint deletes infraPlane's DNSEndpoint if there is one and it is still ours,
-// which has external-dns withdraw the record. A missing CRD means there is none.
+// which has external-dns withdraw the record. A missing CRD means there is none. It reads
+// through APIReader, so that with DNS off a delete never starts an informer on a kind
+// nothing watches.
 func (r *CCLInfraPlaneReconciler) deleteDNSEndpoint(
 	ctx context.Context,
 	infraPlane *cclusternvidiacomv1alpha1.CCLInfraPlane,
@@ -287,7 +279,11 @@ func (r *CCLInfraPlaneReconciler) deleteDNSEndpoint(
 		Namespace: r.DNSEndpointNamespace,
 		Name:      dnsEndpointName(infraPlane.Namespace, infraPlane.Name),
 	}
-	switch err := r.dnsEndpointReader().Get(ctx, key, &dnsEndpoint); {
+	reader := r.APIReader
+	if reader == nil {
+		reader = r.Client
+	}
+	switch err := reader.Get(ctx, key, &dnsEndpoint); {
 	case apierrors.IsNotFound(err), apimeta.IsNoMatchError(err):
 		return nil
 	case err != nil:

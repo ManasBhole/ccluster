@@ -83,9 +83,10 @@ type CCLInfraPlaneReconciler struct {
 	// otherwise publish the planes' records on a control plane that never turned DNS on.
 	DNSEnabled bool
 
-	// APIReader reads from the API server rather than the cache. With DNS off the
-	// operator reads DNSEndpoints through it, only to delete ones left from when it was
-	// on, so that it never lists or watches them. Nil means Client.
+	// APIReader reads from the API server rather than the cache. Deleting a DNSEndpoint
+	// reads it through APIReader, so that with DNS off the operator never lists or watches
+	// DNSEndpoints. With DNS on that costs a direct GET, made only when a plane has no
+	// LoadBalancer or is deleted. Nil means Client.
 	APIReader client.Reader
 
 	// BaseDomain is the DNS domain every CCLInfraPlane's domain is derived under:
