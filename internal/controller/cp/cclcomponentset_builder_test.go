@@ -477,7 +477,7 @@ func TestRolloutStatus(t *testing.T) {
 			wantStatus:  metav1.ConditionTrue,
 			wantReason:  cclusternvidiacomv1alpha1.CCLComponentSetReasonWaveSyncing,
 			wantMessage: `Wave 1 (component "a") is waiting for Argo CD to compare`,
-			notMessage:  "health", //nolint:goconst // the word the message must not contain
+			notMessage:  "health", // the word the message must not contain
 		},
 		{
 			// Argo CD syncs only after it compares, so an operation that finished before
@@ -845,7 +845,7 @@ func TestHelmValuesIgnoresValueFormatting(t *testing.T) {
 		return (&CCLComponentSetReconciler{}).applicationSpec(set, set.Spec.Components[0])
 	}
 
-	//nolint:goconst // the JSON documents compared, as written
+	// The JSON documents compared, as written.
 	tests := []struct {
 		name  string
 		a, b  string

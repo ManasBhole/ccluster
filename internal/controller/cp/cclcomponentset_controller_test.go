@@ -231,7 +231,7 @@ var _ = Describe("CCLComponentSet Controller", func() {
 		// reportComparison simulates Argo CD by reporting health, sync and comparedTo,
 		// and completing a pending sync request. A raw patch preserves unmodelled spec
 		// fields, which a whole-object update through the partial type would discard.
-		//nolint:goconst // the Application's status as Argo CD writes it
+		// The Application's status as Argo CD writes it.
 		reportComparison := func(component, health, sync string, mutate func(source map[string]any)) {
 			GinkgoHelper()
 
