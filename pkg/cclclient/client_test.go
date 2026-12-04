@@ -141,7 +141,7 @@ func TestApplyInfraPlaneWritesPlaneAndArgoCDSecret(t *testing.T) {
 	if secret.Type != corev1.SecretTypeOpaque {
 		t.Errorf("Secret type = %s, want Opaque", secret.Type)
 	}
-	if got := string(secret.Data["server"]); got != server {
+	if got := string(secret.Data[argocdv1alpha1.ClusterSecretServerKey]); got != server {
 		t.Errorf("server = %q, want %q", got, server)
 	}
 	// The cluster config as Argo CD reads it.
@@ -213,7 +213,7 @@ func TestApplyInfraPlaneDefaultsToTheInClusterServer(t *testing.T) {
 	}
 
 	secret := credentialsSecret(t, client, "local")
-	if got := string(secret.Data["server"]); got != argocdv1alpha1.InClusterServer {
+	if got := string(secret.Data[argocdv1alpha1.ClusterSecretServerKey]); got != argocdv1alpha1.InClusterServer {
 		t.Errorf("server = %q, want %q", got, argocdv1alpha1.InClusterServer)
 	}
 	want := map[string]any{"tlsClientConfig": map[string]any{"insecure": false}}
@@ -584,8 +584,8 @@ func clusterConfig(t *testing.T, secret *corev1.Secret) map[string]any {
 	t.Helper()
 
 	var config map[string]any
-	if err := json.Unmarshal(secret.Data["config"], &config); err != nil {
-		t.Fatalf("config %q: %v", secret.Data["config"], err)
+	if err := json.Unmarshal(secret.Data[argocdv1alpha1.ClusterSecretConfigKey], &config); err != nil {
+		t.Fatalf("config %q: %v", secret.Data[argocdv1alpha1.ClusterSecretConfigKey], err)
 	}
 	return config
 }

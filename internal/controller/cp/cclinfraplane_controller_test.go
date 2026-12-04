@@ -1002,8 +1002,8 @@ var _ = Describe("CCLInfraPlane Controller", func() {
 				})
 				Expect(err).NotTo(HaveOccurred())
 				createSecret(map[string]string{
-					"server": envCfg.Host,
-					"config": string(configJSON),
+					argocdv1alpha1.ClusterSecretServerKey: envCfg.Host,
+					argocdv1alpha1.ClusterSecretConfigKey: string(configJSON),
 				})
 
 				infraPlane := settle()
