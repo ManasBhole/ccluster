@@ -47,7 +47,7 @@ func TestMain(m *testing.M) {
 	utilruntime.Must(cclusternvidiacomv1alpha1.AddToScheme(testScheme))
 
 	env := &envtest.Environment{
-		CRDDirectoryPaths:     []string{filepath.Join("..", "..", argocdv1alpha1.ClusterSecretConfigKey, "crd", "bases")},
+		CRDDirectoryPaths:     []string{filepath.Join("..", "..", "config", "crd", "bases")},
 		ErrorIfCRDPathMissing: true,
 	}
 	// As in the controller suites: outside make, use the binaries make setup-envtest put
@@ -104,7 +104,7 @@ func newRegistry(t *testing.T) (*Registry, testQueue) {
 // localSecret is a credentials Secret for the operator's own cluster: envtest.
 func localSecret(resourceVersion string) *corev1.Secret {
 	return &corev1.Secret{ObjectMeta: metav1.ObjectMeta{
-		Namespace: team, Name: "gpu-a-credentials", UID: "uid-1", ResourceVersion: resourceVersion,
+		Namespace: teamNamespace, Name: "gpu-a-credentials", UID: "uid-1", ResourceVersion: resourceVersion,
 	}}
 }
 
@@ -164,7 +164,7 @@ func deleteClusterConfig(t *testing.T) {
 func TestRegistryEnqueuesThePlaneOnEveryChange(t *testing.T) {
 	ctx := context.Background()
 	registry, queue := newRegistry(t)
-	plane := types.NamespacedName{Namespace: team, Name: planeName}
+	plane := types.NamespacedName{Namespace: teamNamespace, Name: planeName}
 	t.Cleanup(func() { deleteClusterConfig(t) })
 
 	registry.Ensure(plane, localSecret("1"))
@@ -201,7 +201,7 @@ func TestRegistryEnqueuesThePlaneOnEveryChange(t *testing.T) {
 func TestRegistryEnsureIsIdempotentAndFollowsTheSecret(t *testing.T) {
 	ctx := context.Background()
 	registry, queue := newRegistry(t)
-	plane := types.NamespacedName{Namespace: team, Name: planeName}
+	plane := types.NamespacedName{Namespace: teamNamespace, Name: planeName}
 	t.Cleanup(func() { deleteClusterConfig(t) })
 	before := testutil.ToFloat64(activeWatches)
 
@@ -244,11 +244,11 @@ func TestRegistryDropsAWatchThatCannotStart(t *testing.T) {
 	registry, _ := newRegistry(t)
 	// A cluster that never answers is dropped only once the sync times out.
 	registry.syncTimeout = time.Second
-	healthy := types.NamespacedName{Namespace: team, Name: "healthy"}
-	unreachable := types.NamespacedName{Namespace: team, Name: "unreachable"}
+	healthy := types.NamespacedName{Namespace: teamNamespace, Name: "healthy"}
+	unreachable := types.NamespacedName{Namespace: teamNamespace, Name: "unreachable"}
 
 	secret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{Namespace: team, Name: "unreachable-credentials", UID: "uid-2", ResourceVersion: "1"},
+		ObjectMeta: metav1.ObjectMeta{Namespace: teamNamespace, Name: "unreachable-credentials", UID: "uid-2", ResourceVersion: "1"},
 		Data: map[string][]byte{
 			argocdv1alpha1.ClusterSecretServerKey: []byte("https://127.0.0.1:1"),
 			argocdv1alpha1.ClusterSecretConfigKey: []byte(`{"bearerToken":"t"}`),
@@ -278,7 +278,7 @@ func TestRegistryStartStopsEveryWatchWhenTheManagerStops(t *testing.T) {
 	go func() { stopped <- registry.Start(ctx) }()
 
 	for _, name := range []string{"a", "b"} {
-		registry.Ensure(types.NamespacedName{Namespace: team, Name: name}, localSecret("1"))
+		registry.Ensure(types.NamespacedName{Namespace: teamNamespace, Name: name}, localSecret("1"))
 	}
 	cancel()
 	if err := <-stopped; err != nil {
@@ -295,7 +295,7 @@ func TestRegistryLeaksNoGoroutines(t *testing.T) {
 	ctx := context.Background()
 	ignore := goleak.IgnoreCurrent()
 	registry, queue := newRegistry(t)
-	plane := types.NamespacedName{Namespace: team, Name: planeName}
+	plane := types.NamespacedName{Namespace: teamNamespace, Name: planeName}
 	t.Cleanup(func() { deleteClusterConfig(t) })
 
 	if err := testClient.Create(ctx, &cclusternvidiacomv1alpha1.CCLClusterConfig{

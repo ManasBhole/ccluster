@@ -23,8 +23,9 @@ import (
 )
 
 const (
-	// team is the namespace of the Application the tests read, and its project.
-	team = "team-a"
+	// teamNamespace is the namespace of the Application the tests read, and its
+	// project.
+	teamNamespace = "team-a"
 	// webPod is a Pod of that Application.
 	webPod  = "web-0"
 	podKind = "Pod"
@@ -36,11 +37,11 @@ const (
 )
 
 var (
-	testApp = ApplicationRef{Namespace: team, Name: "web", Project: team}
+	testApp = ApplicationRef{Namespace: teamNamespace, Name: "web", Project: teamNamespace}
 
 	tokenKey = SecretKey{NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "token"}, Key: "token"}
 
-	pod = ResourceRef{Version: "v1", Kind: podKind, Namespace: team, Name: webPod, UID: "uid-1"}
+	pod = ResourceRef{Version: "v1", Kind: podKind, Namespace: teamNamespace, Name: webPod, UID: "uid-1"}
 )
 
 // request is what the fake argocd-server received.
@@ -104,7 +105,7 @@ func TestResourceTree(t *testing.T) {
 	if got.path != "/api/v1/applications/web/resource-tree" {
 		t.Errorf("path = %q", got.path)
 	}
-	if got.query.Get("appNamespace") != team || got.query.Get("project") != team {
+	if got.query.Get("appNamespace") != teamNamespace || got.query.Get("project") != teamNamespace {
 		t.Errorf("query = %v, want the Application's namespace and project", got.query)
 	}
 	if got.auth != "Bearer "+testToken {
@@ -132,7 +133,7 @@ func TestResourceTree(t *testing.T) {
 func TestResource(t *testing.T) {
 	manifest, err := json.Marshal(map[string]any{
 		"apiVersion": "v1", "kind": podKind,
-		"metadata": map[string]any{"name": webPod, "namespace": team},
+		"metadata": map[string]any{"name": webPod, "namespace": teamNamespace},
 		"status":   map[string]any{"phase": "Pending"},
 	})
 	if err != nil {
@@ -156,8 +157,8 @@ func TestResource(t *testing.T) {
 		t.Errorf("path = %q", got.path)
 	}
 	for key, want := range map[string]string{
-		"namespace": team, "resourceName": webPod, "group": "", "version": "v1", "kind": podKind,
-		"appNamespace": team, "project": team,
+		"namespace": teamNamespace, "resourceName": webPod, "group": "", "version": "v1", "kind": podKind,
+		"appNamespace": teamNamespace, "project": teamNamespace,
 	} {
 		if values, ok := got.query[key]; !ok || values[0] != want {
 			t.Errorf("query %s = %v, want %q", key, values, want)
@@ -202,8 +203,8 @@ func TestResourceEvents(t *testing.T) {
 		t.Errorf("path = %q", got.path)
 	}
 	for key, want := range map[string]string{
-		"resourceNamespace": team, "resourceName": webPod, "resourceUID": "uid-1",
-		"appNamespace": team, "project": team,
+		"resourceNamespace": teamNamespace, "resourceName": webPod, "resourceUID": "uid-1",
+		"appNamespace": teamNamespace, "project": teamNamespace,
 	} {
 		if got.query.Get(key) != want {
 			t.Errorf("query %s = %q, want %q", key, got.query.Get(key), want)

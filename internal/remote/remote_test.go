@@ -21,17 +21,17 @@ import (
 
 // The infra plane the tests reach, in the team namespace.
 const (
-	team        = "team-a"
-	planeName   = "gpu-a"
-	planeDomain = "gpu-a.example.com"
-	planeServer = "https://gpu-a.example.com:6443"
+	teamNamespace = "team-a"
+	planeName     = "gpu-a"
+	planeDomain   = "gpu-a.example.com"
+	planeServer   = "https://gpu-a.example.com:6443"
 	// remoteToken is the bearer token the plane's credentials carry.
 	remoteToken = "remote-token"
 )
 
 func secretWith(data map[string]string) *corev1.Secret {
 	s := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{Namespace: team, Name: "gpu-a-credentials"},
+		ObjectMeta: metav1.ObjectMeta{Namespace: teamNamespace, Name: "gpu-a-credentials"},
 		Data:       map[string][]byte{},
 	}
 	for k, v := range data {

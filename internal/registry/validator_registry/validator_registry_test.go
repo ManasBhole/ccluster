@@ -19,8 +19,9 @@ import (
 	kaigpuqueues "github.com/NVIDIA/ccluster/catalogs/resources/kai_gpu_queues"
 )
 
-// decodeError is the error for values that do not decode into the chart's type.
-const decodeError = "decoding values"
+// decodingValuesMsg is what wantErr matches in the error for values that do not
+// decode into the chart's type.
+const decodingValuesMsg = "decoding values"
 
 // TestGet: checks are looked up by the chart a component names, so a catalog chart
 // missing from the registry would be rejected as unknown, and a registered chart outside
@@ -98,11 +99,11 @@ func TestValues(t *testing.T) {
 		},
 		{
 			name: "a modelled key of the wrong type fails to decode", validate: Values[stubValues](),
-			values: raw(`{"name":3}`), wantErr: decodeError,
+			values: raw(`{"name":3}`), wantErr: decodingValuesMsg,
 		},
 		{
 			name: "values that are not an object fail to decode", validate: Values[stubValues](),
-			values: raw(`["name"]`), wantErr: decodeError,
+			values: raw(`["name"]`), wantErr: decodingValuesMsg,
 		},
 		{
 			name: "a pointer-receiver Validate is called", validate: Values[pointerValues](),
@@ -111,7 +112,7 @@ func TestValues(t *testing.T) {
 		{name: "a type without Validate only decodes", validate: Values[plainValues](), values: nil},
 		{
 			name: "a type without Validate still rejects a wrong type", validate: Values[plainValues](),
-			values: raw(`{"replicas":"two"}`), wantErr: decodeError,
+			values: raw(`{"replicas":"two"}`), wantErr: decodingValuesMsg,
 		},
 		{
 			// Helm reads .Values.name, so Name does not set the required key.
