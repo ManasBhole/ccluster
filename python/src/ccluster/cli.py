@@ -133,11 +133,11 @@ def register(
     The control plane is the one saved by ccluster init. On the infra plane, creates the
     ServiceAccount kube-system/ccluster-manager, binds it to cluster-admin, and reads its
     long-lived token. On the control plane, applies the Secret NAME-credentials carrying
-    that token and the cluster CA, and the CCLInfraPlane NAME pointing at it. The
-    control-plane operator then writes the plane's domain, NAME.NAMESPACE.<its base domain>,
-    to the infra plane's CCLClusterConfig, so NAME must be a DNS label. The control plane
-    checks the CCLInfraPlane first, so a NAME it refuses creates nothing on the infra plane.
-    Re-running reuses the same token.
+    that token, the cluster CA and any tls-server-name, and the CCLInfraPlane NAME
+    pointing at it. The control-plane operator then writes the plane's domain,
+    NAME.NAMESPACE.<its base domain>, to the infra plane's CCLClusterConfig, so NAME must be
+    a DNS label. The control plane checks the CCLInfraPlane first, so a NAME it refuses
+    creates nothing on the infra plane. Re-running reuses the same token.
 
     register waits for ClusterConfigApplied=True for the submitted credentials, then prints
     the domain. After two minutes it reports the result for those credentials, or says the
@@ -162,7 +162,11 @@ def register(
         server = server or infra_api.configuration.host
 
         plane, credentials_version = client.apply_infraplane_with_credentials_version(
-            name=name, server=server, bearer_token=token, ca_cert=ca_cert
+            name=name,
+            server=server,
+            bearer_token=token,
+            ca_cert=ca_cert,
+            server_name=infra_api.configuration.tls_server_name,
         )
         click.echo(
             f"Applied CCLInfraPlane {plane.metadata.namespace}/{plane.metadata.name} "
