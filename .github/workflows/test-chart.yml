@@ -108,8 +108,11 @@ jobs:
           }
           expect_env CCLUSTER_CATALOG_REVISION v0.0.0-ci.0
           expect_env CCLUSTER_BASE_DOMAIN planes.example.com
-          # Only a list item: the CRDs' descriptions mention the flag in prose.
-          if grep -qE -- '^[[:space:]]*- "?--catalog-revision' /tmp/cp-packaged.yaml; then
-            echo "the packaged cp chart passes --catalog-revision, which overrides CCLUSTER_CATALOG_REVISION" >&2
+          # Only a list item: the CRDs' descriptions mention the flag in prose. Go's flag
+          # package takes -catalog-revision as well as --catalog-revision, with =value or
+          # the value as the next item.
+          catalog_revision_arg="^[[:space:]]*- [\"']?--?catalog-revision([=[:space:]\"']|\$)"
+          if grep -qE -- "${catalog_revision_arg}" /tmp/cp-packaged.yaml; then
+            echo "the packaged cp chart passes -catalog-revision or --catalog-revision, which overrides CCLUSTER_CATALOG_REVISION" >&2
             exit 1
           fi
