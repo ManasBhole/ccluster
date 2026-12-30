@@ -37,6 +37,10 @@ type IssuerSpec struct {
 
 // ACMEIssuer is the part of an ACME issuer's configuration the operator reads.
 type ACMEIssuer struct {
+	// server is the URL of the ACME server's directory, such as
+	// https://acme-v02.api.letsencrypt.org/directory for Let's Encrypt.
+	Server string `json:"server"`
+
 	// solvers are how the issuer answers the ACME server's challenges, tried in order of
 	// their selectors.
 	Solvers []ACMEChallengeSolver `json:"solvers,omitempty"`

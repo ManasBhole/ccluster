@@ -4,8 +4,10 @@
 # A stand-in for the acme-ca ClusterIssuer catalogs/cluster_base/final_stack renders.
 # That one registers an account with Let's Encrypt's production server, which an e2e run
 # would do from shared CI runner addresses against its rate limits. The final_stack
-# Verifier checks only the issuer's name and Ready condition, which cert-manager sets on
-# a self-signed issuer as soon as its controller reconciles it.
+# Verifier checks the issuer's name and Ready condition, which cert-manager sets on a
+# self-signed issuer as soon as its controller reconciles it. It checks the nginx and
+# gateway LoadBalancers' addresses only for an issuer that solves HTTP-01 with Let's
+# Encrypt, so this one is not judged by address.
 apiVersion: cert-manager.io/v1
 kind: ClusterIssuer
 metadata:

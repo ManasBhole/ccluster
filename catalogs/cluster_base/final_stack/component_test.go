@@ -191,10 +191,11 @@ func TestClusterIssuerMatchesTemplate(t *testing.T) {
 	}
 }
 
-// http01Issuer is a Ready acme-ca with an HTTP-01 solver, as the chart renders it.
+// http01Issuer is a Ready acme-ca that solves HTTP-01 with Let's Encrypt, as the chart
+// renders it.
 func http01Issuer() *certmanagerv1.ClusterIssuer {
 	i := issuer(ClusterIssuer, ready(metav1.ConditionTrue, "ACMEAccountRegistered", ""))
-	i.Spec.ACME = &certmanagerv1.ACMEIssuer{Solvers: []certmanagerv1.ACMEChallengeSolver{
+	i.Spec.ACME = &certmanagerv1.ACMEIssuer{Server: letsEncryptServer, Solvers: []certmanagerv1.ACMEChallengeSolver{
 		{HTTP01: &certmanagerv1.ACMEChallengeSolverHTTP01{}},
 	}}
 	return i
@@ -230,13 +231,21 @@ func schemeWithServices(t *testing.T) *runtime.Scheme {
 	return s
 }
 
-// TestVerifyHTTP01Reachable: a Ready issuer with an HTTP-01 solver fails while the
-// nginx or gateway LoadBalancer reports an address the ACME server cannot reach.
-func TestVerifyHTTP01Reachable(t *testing.T) {
-	const unreachableSuffix = ", which the ACME server cannot reach; " +
-		"give it a public address or bring an acme-ca that uses DNS-01"
+// TestVerifyPublicAddresses: a Ready issuer that solves HTTP-01 with Let's Encrypt fails
+// while the nginx or gateway LoadBalancer reports an address Let's Encrypt cannot reach.
+func TestVerifyPublicAddresses(t *testing.T) {
+	const (
+		unreachablePrefix = "acme-ca solves HTTP-01 with Let's Encrypt, but "
+		unreachableSuffix = ", which Let's Encrypt cannot reach; " +
+			"give it a public address or bring an acme-ca that uses DNS-01"
+	)
 	dns01Issuer := issuer(ClusterIssuer, ready(metav1.ConditionTrue, "ACMEAccountRegistered", ""))
-	dns01Issuer.Spec.ACME = &certmanagerv1.ACMEIssuer{Solvers: []certmanagerv1.ACMEChallengeSolver{{}}}
+	dns01Issuer.Spec.ACME = &certmanagerv1.ACMEIssuer{
+		Server:  letsEncryptServer,
+		Solvers: []certmanagerv1.ACMEChallengeSolver{{}},
+	}
+	privateCA := http01Issuer()
+	privateCA.Spec.ACME.Server = "https://step-ca.step-ca.svc:9000/acme/acme/directory"
 	notReady := http01Issuer()
 	notReady.Status.Conditions = []certmanagerv1.IssuerCondition{ready(metav1.ConditionFalse, "Pending", "")}
 	clusterIP := loadBalancer("ingress-nginx", "nginx", "192.168.50.63")
@@ -254,12 +263,12 @@ func TestVerifyHTTP01Reachable(t *testing.T) {
 		{
 			name:    "k3s servicelb gives the node's LAN address (#379)",
 			objects: []client.Object{http01Issuer(), loadBalancer("ingress-nginx", "nginx", "192.168.50.63")},
-			want:    `acme-ca solves HTTP-01, but LoadBalancer "nginx" has private address 192.168.50.63` + unreachableSuffix,
+			want:    unreachablePrefix + `LoadBalancer "nginx" has private address 192.168.50.63` + unreachableSuffix,
 		},
 		{
 			name:    "shared address space, which IsPrivate does not cover",
 			objects: []client.Object{http01Issuer(), loadBalancer("istio-system", "gateway", "100.64.0.9")},
-			want: `acme-ca solves HTTP-01, but LoadBalancer "gateway" has shared (100.64.0.0/10) address 100.64.0.9` +
+			want: unreachablePrefix + `LoadBalancer "gateway" has shared (100.64.0.0/10) address 100.64.0.9` +
 				unreachableSuffix,
 		},
 		{
@@ -267,23 +276,23 @@ func TestVerifyHTTP01Reachable(t *testing.T) {
 			// Prefix.Contains does not.
 			name:    "a shared address written IPv4-mapped",
 			objects: []client.Object{http01Issuer(), loadBalancer("istio-system", "gateway", "::ffff:100.64.0.9")},
-			want: `acme-ca solves HTTP-01, but LoadBalancer "gateway" has shared (100.64.0.0/10) address ::ffff:100.64.0.9` +
+			want: unreachablePrefix + `LoadBalancer "gateway" has shared (100.64.0.0/10) address ::ffff:100.64.0.9` +
 				unreachableSuffix,
 		},
 		{
 			name:    "loopback",
 			objects: []client.Object{http01Issuer(), loadBalancer("ingress-nginx", "nginx", "127.0.0.1")},
-			want:    `acme-ca solves HTTP-01, but LoadBalancer "nginx" has loopback address 127.0.0.1` + unreachableSuffix,
+			want:    unreachablePrefix + `LoadBalancer "nginx" has loopback address 127.0.0.1` + unreachableSuffix,
 		},
 		{
 			name:    "link-local",
 			objects: []client.Object{http01Issuer(), loadBalancer("ingress-nginx", "nginx", "fe80::1")},
-			want:    `acme-ca solves HTTP-01, but LoadBalancer "nginx" has link-local address fe80::1` + unreachableSuffix,
+			want:    unreachablePrefix + `LoadBalancer "nginx" has link-local address fe80::1` + unreachableSuffix,
 		},
 		{
 			name:    "IPv6 unique local, and a private address written IPv4-mapped",
 			objects: []client.Object{http01Issuer(), loadBalancer("ingress-nginx", "nginx", "fd00::5", "::ffff:10.0.0.5")},
-			want: `acme-ca solves HTTP-01, but LoadBalancer "nginx" has private address fd00::5 and ` +
+			want: unreachablePrefix + `LoadBalancer "nginx" has private address fd00::5 and ` +
 				`LoadBalancer "nginx" has private address ::ffff:10.0.0.5` + unreachableSuffix,
 		},
 		{
@@ -291,7 +300,7 @@ func TestVerifyHTTP01Reachable(t *testing.T) {
 			objects: []client.Object{http01Issuer(),
 				loadBalancer("ingress-nginx", "nginx", "192.168.50.63"),
 				loadBalancer("istio-system", "gateway", "10.1.2.3")},
-			want: `acme-ca solves HTTP-01, but LoadBalancer "gateway" has private address 10.1.2.3 and ` +
+			want: unreachablePrefix + `LoadBalancer "gateway" has private address 10.1.2.3 and ` +
 				`LoadBalancer "nginx" has private address 192.168.50.63` + unreachableSuffix,
 		},
 		{
@@ -309,6 +318,10 @@ func TestVerifyHTTP01Reachable(t *testing.T) {
 		{
 			name:    "an issuer without HTTP-01 is not judged",
 			objects: []client.Object{dns01Issuer, loadBalancer("ingress-nginx", "nginx", "192.168.50.63")},
+		},
+		{
+			name:    "an HTTP-01 issuer for another ACME server, such as a private step-ca, is not judged",
+			objects: []client.Object{privateCA, loadBalancer("ingress-nginx", "nginx", "192.168.50.63")},
 		},
 		{
 			name:    "a ClusterIssuer that is not ready reports that first",
@@ -330,9 +343,9 @@ func TestVerifyHTTP01Reachable(t *testing.T) {
 	}
 }
 
-// TestVerifyHTTP01ListError: a failed Service list is returned, not read as no
+// TestVerifyPublicAddressesListError: a failed Service list is returned, not read as no
 // LoadBalancers.
-func TestVerifyHTTP01ListError(t *testing.T) {
+func TestVerifyPublicAddressesListError(t *testing.T) {
 	r := fake.NewClientBuilder().WithScheme(schemeWithServices(t)).WithObjects(http01Issuer()).
 		WithInterceptorFuncs(interceptor.Funcs{
 			List: func(context.Context, client.WithWatch, client.ObjectList, ...client.ListOption) error {
@@ -345,8 +358,8 @@ func TestVerifyHTTP01ListError(t *testing.T) {
 	}
 }
 
-// TestTemplateIssuerSolvesHTTP01: the issuer the chart renders reads as one with an
-// HTTP-01 solver, so the Verifier judges the catalog's own acme-ca.
+// TestTemplateIssuerSolvesHTTP01: the issuer the chart renders reads as one that solves
+// HTTP-01 with Let's Encrypt, so the Verifier judges the catalog's own acme-ca by address.
 func TestTemplateIssuerSolvesHTTP01(t *testing.T) {
 	raw, err := os.ReadFile("templates/cluster-issuers.yaml")
 	if err != nil {
@@ -363,9 +376,13 @@ func TestTemplateIssuerSolvesHTTP01(t *testing.T) {
 	if !obj.HasHTTP01Solver() {
 		t.Fatalf("the chart's %s reads as having no HTTP-01 solver: %+v", ClusterIssuer, obj.Spec)
 	}
+	if obj.Spec.ACME.Server != letsEncryptServer {
+		t.Fatalf("the chart's %s reads as using ACME server %q, want %q",
+			ClusterIssuer, obj.Spec.ACME.Server, letsEncryptServer)
+	}
 }
 
-// TestHTTP01LoadBalancersMatchCharts keeps HTTP01LoadBalancers the label values the
+// TestHTTP01LoadBalancersMatchCharts keeps http01LoadBalancers the label values the
 // ingress_nginx and gateway_istio charts give their LoadBalancers.
 func TestHTTP01LoadBalancersMatchCharts(t *testing.T) {
 	key := regexp.QuoteMeta(cclusternvidiacomv1alpha1.LabelLoadBalancer)
@@ -383,7 +400,7 @@ func TestHTTP01LoadBalancersMatchCharts(t *testing.T) {
 		}
 		got = append(got, string(matches[0][1]))
 	}
-	if !slices.Equal(slices.Sorted(slices.Values(got)), slices.Sorted(slices.Values(HTTP01LoadBalancers))) {
-		t.Fatalf("charts label their LoadBalancers %v, HTTP01LoadBalancers is %v", got, HTTP01LoadBalancers)
+	if !slices.Equal(slices.Sorted(slices.Values(got)), slices.Sorted(slices.Values(http01LoadBalancers))) {
+		t.Fatalf("charts label their LoadBalancers %v, http01LoadBalancers is %v", got, http01LoadBalancers)
 	}
 }

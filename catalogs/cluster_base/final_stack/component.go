@@ -62,24 +62,24 @@ const ClusterIssuer = "acme-ca"
 // which needs the Ingress hosts to resolve publicly and port 80 of the ingress
 // LoadBalancer to be reachable from the internet.
 //
-// So a Ready issuer with an HTTP-01 solver also fails when an HTTP01LoadBalancers
-// LoadBalancer reports an address the ACME server can never reach: private, loopback,
-// link-local, or in the shared address space 100.64.0.0/10. On such a plane, such as a
-// k3s workstation whose servicelb hands out the node's LAN address, every challenge fails
-// and counts against the ACME server's failed-validation limit. A LoadBalancer that
-// reports only a hostname is not judged, nor is a public address whose port 80 is
-// blocked.
+// So a Ready issuer that solves HTTP-01 with Let's Encrypt, as this chart's does, also
+// fails when an http01LoadBalancers LoadBalancer reports an address Let's Encrypt can
+// never reach: private, loopback, link-local, or in the shared address space
+// 100.64.0.0/10. On such a plane, such as a k3s workstation whose servicelb hands out the
+// node's LAN address, every challenge fails and counts against Let's Encrypt's
+// failed-validation limit. Only the address range is checked: a LoadBalancer that reports
+// only a hostname is not judged, and a public address whose port 80 is blocked passes.
 //
 // A Ready condition whose observedGeneration is behind the issuer's generation was set
 // for an earlier spec, such as before a catalog upgrade the controller has not yet
 // reconciled, and counts as not ready whatever its status.
 //
-// Any issuer named ClusterIssuer passes, so a cluster that brings its own, such as a
-// platform-managed DNS-01 issuer of that name, verifies too, whatever its LoadBalancers'
-// addresses. A cluster without
-// cert-manager has no ClusterIssuer kind, and that is reported as such rather than as a
-// failed read. Nothing here depends on the cluster's domain, so the CCLClusterConfig spec
-// is not consulted.
+// Any other issuer named ClusterIssuer passes once Ready, whatever the LoadBalancers'
+// addresses, so a cluster that brings its own verifies too: a platform-managed DNS-01
+// issuer of that name, or an HTTP-01 issuer for a private ACME CA such as step-ca, which
+// can reach a private address. A cluster without cert-manager has no ClusterIssuer kind,
+// and that is reported as such rather than as a failed read. Nothing here depends on the
+// cluster's domain, so the CCLClusterConfig spec is not consulted.
 //
 // r must be able to read cert-manager.io/v1 ClusterIssuers and list Services: the
 // operator's scheme registers internal/api/certmanager/v1 and its ClusterRole grants get,
@@ -104,21 +104,25 @@ func Verify(ctx context.Context, r client.Reader, _ cclusternvidiacomv1alpha1.CC
 				"Ready is for generation %d", ClusterIssuer, issuer.Generation, c.ObservedGeneration)
 		}
 		if c.Status == metav1.ConditionTrue {
-			if !issuer.HasHTTP01Solver() {
+			if issuer.Spec.ACME == nil || issuer.Spec.ACME.Server != letsEncryptServer || !issuer.HasHTTP01Solver() {
 				return nil
 			}
-			return verifyHTTP01Reachable(ctx, r)
+			return verifyPublicAddresses(ctx, r)
 		}
 		return fmt.Errorf("ClusterIssuer %s not ready: %s: %s", ClusterIssuer, c.Reason, c.Message)
 	}
 	return fmt.Errorf("ClusterIssuer %s not ready", ClusterIssuer)
 }
 
-// HTTP01LoadBalancers are the ccluster.nvidia.com/loadbalancer values of the LoadBalancers
+// letsEncryptServer is the ACME directory of the issuer this chart renders: Let's
+// Encrypt's production server, which reaches only public addresses.
+const letsEncryptServer = "https://acme-v02.api.letsencrypt.org/directory"
+
+// http01LoadBalancers are the ccluster.nvidia.com/loadbalancer values of the LoadBalancers
 // that ACME HTTP-01 challenges for the catalog's endpoints reach: catalogs/cluster_base's
 // ingress_nginx labels its controller Service nginx, and gateway_istio its gateway
 // Service gateway.
-var HTTP01LoadBalancers = []string{"nginx", "gateway"}
+var http01LoadBalancers = []string{"nginx", "gateway"}
 
 // sharedAddressSpace is 100.64.0.0/10, the carrier-grade NAT range of RFC 6598, which
 // netip.Addr.IsPrivate does not cover.
@@ -141,11 +145,11 @@ func unreachableKind(addr netip.Addr) string {
 	return ""
 }
 
-// verifyHTTP01Reachable fails when an HTTP01LoadBalancers LoadBalancer Service reports an
-// IP the internet cannot reach. It names every such address, in label value, namespace
-// and name order. An address that does not parse is left to the control plane, which
-// leaves it out of DNS.
-func verifyHTTP01Reachable(ctx context.Context, r client.Reader) error {
+// verifyPublicAddresses fails when an http01LoadBalancers LoadBalancer Service reports an
+// IP in a range the internet cannot reach. It checks only the range and connects to
+// nothing. It names every such address, in label value, namespace and name order. An
+// address that does not parse is left to the control plane, which leaves it out of DNS.
+func verifyPublicAddresses(ctx context.Context, r client.Reader) error {
 	var services corev1.ServiceList
 	if err := r.List(ctx, &services, client.HasLabels{cclusternvidiacomv1alpha1.LabelLoadBalancer}); err != nil {
 		return fmt.Errorf("listing LoadBalancer Services: %w", err)
@@ -157,7 +161,7 @@ func verifyHTTP01Reachable(ctx context.Context, r client.Reader) error {
 	var unreachable []string
 	for _, service := range services.Items {
 		name := label(service)
-		if service.Spec.Type != corev1.ServiceTypeLoadBalancer || !slices.Contains(HTTP01LoadBalancers, name) {
+		if service.Spec.Type != corev1.ServiceTypeLoadBalancer || !slices.Contains(http01LoadBalancers, name) {
 			continue
 		}
 		for _, ingress := range service.Status.LoadBalancer.Ingress {
@@ -173,7 +177,7 @@ func verifyHTTP01Reachable(ctx context.Context, r client.Reader) error {
 	if len(unreachable) == 0 {
 		return nil
 	}
-	return fmt.Errorf("%s solves HTTP-01, but %s, which the ACME server cannot reach; "+
+	return fmt.Errorf("%s solves HTTP-01 with Let's Encrypt, but %s, which Let's Encrypt cannot reach; "+
 		"give it a public address or bring an %s that uses DNS-01",
 		ClusterIssuer, strings.Join(unreachable, " and "), ClusterIssuer)
 }
